@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Release Process Detective through GitHub Actions — version bump, tag, CI signs with Developer ID, notarizes with Apple, publishes the GitHub release — then install it on both Macs. Use when the user says "ship it", "release", "cut a release", "publish a new version", "get this onto my Macs", or after finished work on main should reach the installed app. Args = optional bump (patch | minor | major | x.y.z), default patch.
+description: Release Process Detective through GitHub Actions: version bump, tag, CI signs with Developer ID, notarizes with Apple, publishes the GitHub release - then install it on all Macs. Use when the user says "ship it", "release", "cut a release", "publish a new version", "get this onto my Macs", or after finished work on main should reach the installed app. Args = optional bump (patch | minor | major | x.y.z), default patch.
 ---
 
 # Ship a release
@@ -58,8 +58,9 @@ A version that never published is fine to skip.
 ## Then deploy
 
 When the release URL is printed, install it everywhere with the `deploy` skill:
-`npm run deploy -- --remote=waldomacmini1`. Report: version, release URL, and both
-"✓ Installed … (notarized release)" / "✓ Deployed to waldomacmini1" lines.
+`npm run deploy:all` (this Mac + every host in `scripts/remotes.txt`). Report:
+version, release URL, and the per-host lines of the "── Deploy summary ──" block
+(a `✗` host is reported as such, never glossed over).
 
 Fallback when GitHub Actions is down: `npm run release` builds and notarizes locally
-with the `PD-notary` keychain profile, then `npm run deploy -- --no-build --remote=waldomacmini1`.
+with the `PD-notary` keychain profile, then `npm run deploy:all -- --no-build`.

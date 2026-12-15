@@ -1,0 +1,6 @@
+# Remote Macs that `npm run deploy:all` and `npm run deploy:remote` (with no host
+# given) install Process Detective on, besides this Mac. One SSH host per line
+# (a ~/.ssh/config alias, user@host or a Tailscale name); '#' starts a comment.
+# Each host needs passwordless SSH and the same CPU arch as the release (arm64).
+waldomacmini1
+waldomacmini2

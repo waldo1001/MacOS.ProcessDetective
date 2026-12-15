@@ -13,7 +13,7 @@ Central / AL — the iFacto AL agents and skills do not apply here.
 | Bigger feature | `spec-and-build` | spec in `docs/<slug>-spec.md`, Sonnet builds, verify here |
 | Push, keep CI green | `ci` | `gh run list --workflow ci.yml`, `gh run view <id> --log-failed` |
 | Release (CI signs + notarizes) | `ship` | `npm run ship -- patch` |
-| Install on this Mac + the mini | `deploy` | `npm run deploy -- --remote=waldomacmini1` |
+| Install on this Mac + the minis | `deploy` | `npm run deploy:all` (hosts in `scripts/remotes.txt`) |
 | Mine an AI investigation for gaps | `investigation-review` | → `spec-and-build` |
 
 "Get it onto my Macs" = commit → push → CI green → `ship` → `deploy`. Deploy installs
