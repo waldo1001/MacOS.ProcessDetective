@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Install the Process Detective macOS app on this Mac and the Mac mini from the latest GitHub release (signed + notarized by CI), so it's launchable from Spotlight/Launchpad. Use when the user wants to deploy, install, update, reinstall, or "ship to my Mac". To publish a new release first, use `npm run ship` (see docs/RELEASING.md).
+description: Install the Process Detective macOS app on this Mac and every Mac mini in scripts/remotes.txt from the latest GitHub release (signed + notarized by CI), so it's launchable from Spotlight/Launchpad. Use when the user wants to deploy, install, update, reinstall, or "ship to my Mac". To publish a new release first, use `npm run ship` (see docs/RELEASING.md).
 ---
 
 # Deploy Process Detective (from the GitHub release)
@@ -21,23 +21,30 @@ downloads it and refuses it unless the checksum, the Developer ID signature of t
    It follows the release run and prints the release URL when done (~5-15 min,
    mostly Apple's notary service).
 
-1. **Always deploy to BOTH this Mac and the Mac mini** (`waldomacmini1`) in one run:
+1. **Always deploy to ALL Macs** (this Mac + every host in `scripts/remotes.txt`,
+   currently `waldomacmini1` and `waldomacmini2`) in one run:
    ```bash
-   npm run deploy -- --remote=waldomacmini1
+   npm run deploy:all
    ```
    Default local destination is `~/Applications` (no admin rights). The run will:
    download + verify the latest release → quit any running copy → copy to
    `~/Applications` → register with Launch Services → rsync the same bundle to
-   `waldomacmini1` and register it there (the Developer ID signature is kept).
+   each remote and register it there (the Developer ID signature is kept).
 
-   Confirm both lines print success: the local "✓ Installed Process Detective
-   <version> (notarized release) …" and the remote "✓ Deployed to waldomacmini1".
-   If the mini is unreachable, the local install still succeeds and the remote
-   step fails fast with a clear hint — report that and continue (don't treat a
-   sleeping mini as a total failure).
+   Read the **"── Deploy summary ──"** block at the end: one line per Mac
+   (`✓ this Mac  installed <version> …`, `✓ <host>  deployed`, or
+   `✗ <host>  unreachable` / `✗ <host>  FAILED …`). Every host is attempted even
+   when an earlier one fails, and any failure makes the run exit non-zero. Report
+   the summary per host as printed: a sleeping mini is not a total failure, but it
+   is never "done" either. Retry only the failed hosts with the command the script
+   prints (`npm run deploy:remote -- <hosts> --no-build`).
+
+   **Adding or removing a Mac** is a one-line change in `scripts/remotes.txt`
+   (it needs passwordless SSH and arm64).
 
    Variants (pass through with `--`):
-   - Local only (skip the mini): `npm run deploy`.
+   - Local only (skip the minis): `npm run deploy`.
+   - Local + specific hosts only: `npm run deploy -- --remote=waldomacmini2` (repeatable).
    - A specific release: `npm run deploy -- --tag=v0.1.1`.
    - **Unreleased code, for testing only:** `npm run deploy -- --local-build`
      builds this checkout ad-hoc signed (needs Node + Xcode CLT). Say clearly that
@@ -45,9 +52,10 @@ downloads it and refuses it unless the checksum, the Developer ID signature of t
    - System-wide: `npm run deploy -- --system` (installs to `/Applications`).
    - Reinstall the bundle already at `./ProcessDetective.app`: `npm run deploy -- --no-build`.
 
-   **Remote only** (no local install): `npm run deploy:remote -- waldomacmini1`
-   (accepts `--tag=`, `--local-build`, `--no-build`). Requires passwordless SSH
-   (Remote Login + `ssh-copy-id`); the release is arm64, like the mini.
+   **Remote only** (no local install): `npm run deploy:remote` deploys to every
+   host in `scripts/remotes.txt`; `npm run deploy:remote -- waldomacmini2` to just
+   the named hosts (accepts `--tag=`, `--local-build`, `--no-build`). Requires
+   passwordless SSH (Remote Login + `ssh-copy-id`); the release is arm64, like the minis.
 
 2. Verify it worked:
    ```bash
@@ -82,6 +90,7 @@ downloads it and refuses it unless the checksum, the Developer ID signature of t
   Finder/Dock still shows the old icon after an update, it's icon-cache lag —
   `touch` the .app or log out/in.
 - The scripts live at `scripts/build-app.sh`, `scripts/install-app.sh`,
-  `scripts/deploy-remote.sh`, `scripts/fetch-release.sh`, `scripts/ship.sh`,
+  `scripts/deploy-remotes.sh` (fan-out + summary, host list in `scripts/remotes.txt`),
+  `scripts/deploy-remote.sh` (one host), `scripts/fetch-release.sh`, `scripts/ship.sh`,
   `scripts/notarize.sh`, `scripts/make-icon.sh`. Node entitlements
   live in `native/node.entitlements`.

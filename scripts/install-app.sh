@@ -9,7 +9,8 @@
 #   bash scripts/install-app.sh --no-build     # install the existing ./ProcessDetective.app as-is
 #   bash scripts/install-app.sh --system       # → /Applications  (folder must be writable)
 #   bash scripts/install-app.sh --dest=/path   # → a custom folder
-#   bash scripts/install-app.sh --remote=host  # also push the same bundle to another Mac
+#   bash scripts/install-app.sh --remote=host  # also push the same bundle to another Mac (repeatable)
+#   bash scripts/install-app.sh --all-remotes  # also push to every Mac in scripts/remotes.txt
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,6 +31,7 @@ for a in "$@"; do
     --system)    DEST="/Applications" ;;
     --dest=*)    DEST="${a#--dest=}" ;;
     --remote=*)  REMOTES+=("${a#--remote=}") ;;
+    --all-remotes) ALL_REMOTES=1 ;;
     --tag=*)     TAG="${a#--tag=}" ;;
     --local-build) SOURCE=local ;;
     --no-build)  SOURCE=existing ;;
@@ -96,21 +98,12 @@ echo "✓ Installed Process Detective $VERSION ($KIND) → $TARGET"
 echo "  Launch now:  open \"$TARGET\"   (or double-click it in Finder)"
 echo "  Spotlight:   ⌘Space → 'Process Detective'  (after macOS indexes it / first launch)"
 
-# Also push to any remote Macs (e.g. a Mac mini on Tailscale), reusing this build.
-# Every remote is attempted even if an earlier one fails, and a failure is loud:
-# a half-finished fleet must never look like a clean deploy.
-if [ "${#REMOTES[@]}" -gt 0 ]; then
-  FAILED=""
-  for R in "${REMOTES[@]}"; do
-    echo; echo "── Remote deploy → $R ──"
-    if bash "$ROOT/scripts/deploy-remote.sh" "$R" --no-build; then :; else FAILED="$FAILED $R"; fi
-  done
-  echo
-  if [ -n "$FAILED" ]; then
-    echo "✗ Remote deploy FAILED for:$FAILED" >&2
-    echo "  The local install above is fine; those Macs are still on the OLD build." >&2
-    echo "  Retry with:  npm run deploy:remote --$FAILED --no-build" >&2
-    exit 1
-  fi
-  echo "✓ All remotes up to date."
+# Also push to the remote Macs, reusing this build. deploy-remotes.sh attempts
+# every host even if an earlier one fails, ends with a per-host summary and exits
+# non-zero on any failure: a half-finished fleet must never look like a clean deploy.
+if [ -n "${ALL_REMOTES:-}" ] || [ "${#REMOTES[@]}" -gt 0 ]; then
+  # With --all-remotes and no --remote=, deploy-remotes.sh reads scripts/remotes.txt.
+  # Bash 3.2 + set -u: an empty array must be expanded with the ${a[@]+...} guard.
+  PD_LOCAL_RESULT="installed $VERSION ($KIND)" \
+    bash "$ROOT/scripts/deploy-remotes.sh" --no-build ${REMOTES[@]+"${REMOTES[@]}"}
 fi

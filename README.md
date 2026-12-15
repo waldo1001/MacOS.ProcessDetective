@@ -42,12 +42,18 @@ with `npm run ship` (see [docs/RELEASING.md](docs/RELEASING.md)). There's also a
 runs this flow. Launch by path or Finder works immediately; Spotlight /
 `open -a "Process Detective"` works once macOS finishes indexing the app.
 
-**Deploy to another Mac over SSH/Tailscale** (e.g. a Mac mini):
+**Deploy to other Macs over SSH/Tailscale** (e.g. Mac minis). The remote hosts
+are listed one per line in [`scripts/remotes.txt`](scripts/remotes.txt):
 
 ```bash
-npm run deploy:remote -- waldomacmini1          # remote only
-npm run deploy -- --remote=waldomacmini1        # local + remote in one run
+npm run deploy:all                              # this Mac + every host in remotes.txt
+npm run deploy:remote                           # remotes only (every host in remotes.txt)
+npm run deploy:remote -- waldomacmini2          # remote only, just this host
+npm run deploy -- --remote=waldomacmini2        # this Mac + just this host
 ```
+
+Every host is attempted even if an earlier one fails or is unreachable; the run
+ends with a per-host summary and exits non-zero when any host failed.
 
 The remote step uses the same release bundle, rsyncs it, then on the remote clears
 quarantine and registers it (a `--local-build` bundle is re-signed ad-hoc there). Needs passwordless SSH (Remote

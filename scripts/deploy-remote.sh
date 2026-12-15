@@ -9,6 +9,9 @@
 #   bash scripts/deploy-remote.sh waldomacmini1 --tag=v0.1.1
 #   bash scripts/deploy-remote.sh waldomacmini1 --local-build   # ad-hoc build of this checkout
 #   bash scripts/deploy-remote.sh <user@host> --no-build        # push ./ProcessDetective.app as-is
+#
+# For several Macs at once (the list in scripts/remotes.txt) use deploy-remotes.sh.
+# Exit codes: 0 deployed, 3 host unreachable over passwordless SSH, other = failed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,15 +42,19 @@ APP="$ROOT/ProcessDetective.app"
 # Braces are required: macOS ships bash 3.2, which is not UTF-8 aware when
 # parsing variable names. In "$HOST…" it swallows the ellipsis bytes into the
 # name and expands the unset "HOST…", which `set -u` turns into a fatal error.
+# BatchMode: never hang on a password prompt. Keepalives: a host that drops off
+# mid-deploy fails within ~30s instead of hanging the whole fleet run.
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
+
 echo "› Checking SSH to ${HOST}…"
-if ! ssh -o BatchMode=yes -o ConnectTimeout=8 "$HOST" 'echo ok' >/dev/null 2>&1; then
+if ! ssh "${SSH_OPTS[@]}" "$HOST" 'echo ok' >/dev/null 2>&1; then
   echo "error: cannot SSH to '$HOST' without a password." >&2
   echo "  On the Mac mini: System Settings → General → Sharing → enable Remote Login." >&2
   echo "  Then from this Mac:  ssh-copy-id $HOST   (one-time key setup)." >&2
-  exit 1
+  exit 3
 fi
 
-REMARCH="$(ssh "$HOST" 'uname -m')"
+REMARCH="$(ssh "${SSH_OPTS[@]}" "$HOST" 'uname -m')"
 LOCARCH="$(uname -m)"
 if [ "$REMARCH" != "$LOCARCH" ]; then
   echo "WARNING: remote arch ($REMARCH) != local ($LOCARCH). The native launcher is compiled for $LOCARCH and will NOT run on $REMARCH." >&2
@@ -55,11 +62,11 @@ if [ "$REMARCH" != "$LOCARCH" ]; then
 fi
 
 echo "› Syncing to $HOST:~/Applications/ProcessDetective.app …"
-ssh "$HOST" 'mkdir -p ~/Applications'
-rsync -az --delete "$APP/" "$HOST:Applications/ProcessDetective.app/"
+ssh "${SSH_OPTS[@]}" "$HOST" 'mkdir -p ~/Applications'
+rsync -az --delete -e "ssh ${SSH_OPTS[*]}" "$APP/" "$HOST:Applications/ProcessDetective.app/"
 
 echo "› Finalizing on $HOST (quarantine · sign · register)…"
-ssh "$HOST" bash -s <<'REMOTE'
+ssh "${SSH_OPTS[@]}" "$HOST" bash -s <<'REMOTE'
 set -e
 APP="$HOME/Applications/ProcessDetective.app"
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
